@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EventFlow – Event Management System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --brand: #4F46E5;
+    --brand-light: #EEF2FF;
+    --brand-dark: #3730A3;
+    --accent: #06B6D4;
+    --success: #10B981;
+    --warning: #F59E0B;
+    --danger: #EF4444;
+    --surface: #F8FAFC;
+    --card: #FFFFFF;
+    --text: #0F172A;
+    --text-2: #475569;
+    --text-3: #94A3B8;
+    --border: #E2E8F0;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.10);
+    --radius: 10px;
+    --sidebar-w: 240px;
+  }
+
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--surface); color: var(--text); display: flex; min-height: 100vh; }
+
+  /* ── Sidebar ── */
+  #sidebar {
+    width: var(--sidebar-w); background: var(--card); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 100; transition: transform .25s;
+  }
+  .logo { padding: 20px 20px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); }
+  .logo-icon { width: 36px; height: 36px; background: var(--brand); border-radius: 8px; display: grid; place-items: center; color: #fff; font-size: 18px; }
+  .logo-text { font-size: 17px; font-weight: 700; color: var(--text); letter-spacing: -.3px; }
+  .logo-text span { color: var(--brand); }
+
+  nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
+  .nav-section { font-size: 10px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .8px; padding: 10px 10px 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px;
+    cursor: pointer; font-size: 14px; color: var(--text-2); transition: all .15s; margin-bottom: 2px;
+  }
+  .nav-item:hover { background: var(--surface); color: var(--text); }
+  .nav-item.active { background: var(--brand-light); color: var(--brand); font-weight: 600; }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-item .badge { margin-left: auto; background: var(--brand); color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 10px; }
+
+  .sidebar-footer { padding: 14px; border-top: 1px solid var(--border); }
+  .user-row { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .user-info { min-width: 0; }
+  .user-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-role { font-size: 11px; color: var(--text-3); }
+
+  /* ── Main ── */
+  #main { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+
+  .topbar {
+    height: 60px; background: var(--card); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 24px; gap: 12px; position: sticky; top: 0; z-index: 50;
+  }
+  .topbar-title { font-size: 18px; font-weight: 700; flex: 1; }
+  .topbar-actions { display: flex; gap: 8px; align-items: center; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;
+    border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all .15s;
+  }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-dark); }
+  .btn-outline { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--surface); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-icon { padding: 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; font-size: 15px; }
+
+  /* ── Pages ── */
+  .page { display: none; padding: 24px; }
+  .page.active { display: block; }
+
+  /* ── Cards / Grid ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat-card {
+    background: var(--card); border-radius: var(--radius); border: 1px solid var(--border);
+    padding: 18px 20px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .stat-label { font-size: 12px; color: var(--text-3); font-weight: 500; text-transform: uppercase; letter-spacing: .5px; }
+  .stat-value { font-size: 28px; font-weight: 800; color: var(--text); line-height: 1; }
+  .stat-sub { font-size: 12px; color: var(--text-2); }
+  .stat-icon { font-size: 22px; margin-bottom: 4px; }
+
+  .card { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; }
+  .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 15px; font-weight: 700; }
+  .card-body { padding: 20px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+
+  /* ── Event Cards ── */
+  .event-card {
+    background: var(--card); border-radius: var(--radius); border: 1px solid var(--border);
+    overflow: hidden; transition: box-shadow .2s, transform .2s; cursor: pointer;
+  }
+  .event-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+  .event-card-banner { height: 120px; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+  .event-card-body { padding: 16px; }
+  .event-card-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+  .event-card-meta { font-size: 12px; color: var(--text-2); margin-bottom: 10px; display: flex; flex-direction: column; gap: 3px; }
+  .event-card-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--border); }
+  .price-tag { font-size: 14px; font-weight: 700; color: var(--brand); }
+  .seats-left { font-size: 11px; color: var(--text-3); }
+
+  /* ── Badges ── */
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-blue { background: #EFF6FF; color: #1D4ED8; }
+  .badge-green { background: #F0FDF4; color: #15803D; }
+  .badge-amber { background: #FFFBEB; color: #B45309; }
+  .badge-red { background: #FFF1F2; color: #BE123C; }
+  .badge-purple { background: #F5F3FF; color: #6D28D9; }
+
+  /* ── Table ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--border); color: var(--text-2); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface); }
+
+  /* ── Form ── */
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="time"],
+  select, textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; color: var(--text); background: var(--card); outline: none; transition: border-color .15s;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
+  textarea { resize: vertical; min-height: 80px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-hint { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+  .field-error { font-size: 11px; color: var(--danger); margin-top: 4px; display: none; }
+  input.invalid, select.invalid, textarea.invalid { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(239,68,68,.12); }
+  input.invalid:focus, select.invalid:focus, textarea.invalid:focus { border-color: var(--danger); }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    z-index: 1000; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--card); border-radius: 14px; width: 100%; max-width: 560px;
+    max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.2);
+  }
+  .modal-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .modal-title { font-size: 17px; font-weight: 700; }
+  .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-3); padding: 2px 6px; border-radius: 6px; }
+  .modal-close:hover { background: var(--surface); color: var(--text); }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+  /* ── QR ── */
+  #qr-container { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  #qr-canvas { border: 3px solid var(--border); border-radius: 12px; padding: 12px; }
+  .qr-ticket-info { text-align: center; }
+  .qr-ticket-id { font-size: 22px; font-weight: 800; color: var(--brand); letter-spacing: 2px; }
+  .checkin-input-row { display: flex; gap: 8px; margin-top: 16px; }
+  .checkin-input-row input { flex: 1; }
+
+  /* ── Progress bar ── */
+  .progress-bar { height: 6px; background: var(--border); border-radius: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 10px; transition: width .4s; }
+
+  /* ── Payment steps ── */
+  .steps { display: flex; gap: 0; margin-bottom: 24px; }
+  .step { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; }
+  .step:not(:last-child)::after { content: ''; position: absolute; top: 14px; left: 60%; width: 80%; height: 2px; background: var(--border); z-index: 0; }
+  .step.done::after { background: var(--brand); }
+  .step-circle { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border); display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--card); z-index: 1; }
+  .step.active .step-circle { border-color: var(--brand); background: var(--brand); color: #fff; }
+  .step.done .step-circle { border-color: var(--success); background: var(--success); color: #fff; }
+  .step-label { font-size: 11px; color: var(--text-3); font-weight: 500; }
+  .step.active .step-label { color: var(--brand); font-weight: 600; }
+
+  /* ── Notifications ── */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--text); color: #fff;
+    padding: 12px 18px; border-radius: 10px; font-size: 13px; font-weight: 500;
+    z-index: 9999; opacity: 0; transform: translateY(12px); transition: all .3s; pointer-events: none;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { background: var(--success); }
+  .toast.error { background: var(--danger); }
+
+  /* ── Empty state ── */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-3); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state h3 { font-size: 16px; color: var(--text-2); margin-bottom: 6px; }
+  .empty-state p { font-size: 13px; }
+
+  /* ── Search bar ── */
+  .search-bar { position: relative; }
+  .search-bar input { padding-left: 36px; }
+  .search-bar::before { content: '🔍'; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; pointer-events: none; }
+
+  /* ── Chart containers ── */
+  .chart-box { position: relative; height: 220px; }
+
+  /* ── Ticket ── */
+  .ticket {
+    background: linear-gradient(135deg, var(--brand) 0%, var(--accent) 100%);
+    border-radius: 16px; padding: 24px; color: #fff; position: relative; overflow: hidden;
+  }
+  .ticket::before {
+    content: ''; position: absolute; top: -30px; right: -30px;
+    width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.08);
+  }
+  .ticket-event { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+  .ticket-meta { font-size: 13px; opacity: .85; margin-bottom: 16px; display: flex; flex-direction: column; gap: 3px; }
+  .ticket-id-row { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255,255,255,.25); padding-top: 14px; }
+  .ticket-id { font-size: 15px; font-weight: 700; letter-spacing: 2px; font-family: monospace; }
+
+  /* ── Sidebar toggle ── */
+  .menu-toggle { display: none; background: none; border: none; font-size: 22px; cursor: pointer; padding: 4px; }
+
+  /* ── Login Screen ── */
+  #login-screen {
+    position: fixed; inset: 0; background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 9000; padding: 20px;
+  }
+  #login-screen.hidden { display: none; }
+  .login-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 40px 36px; width: 100%; max-width: 420px;
+    box-shadow: 0 8px 40px rgba(0,0,0,.10);
+  }
+  .login-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+  .login-logo .logo-icon { width: 40px; height: 40px; background: var(--brand); border-radius: 10px; display: grid; place-items: center; color: #fff; font-size: 20px; }
+  .login-logo .logo-text { font-size: 20px; font-weight: 800; letter-spacing: -.4px; }
+  .login-logo .logo-text span { color: var(--brand); }
+  .login-heading { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+  .login-sub { font-size: 13px; color: var(--text-2); margin-bottom: 28px; }
+  .demo-accounts { background: var(--brand-light); border-radius: 10px; padding: 14px 16px; margin-bottom: 22px; }
+  .demo-accounts-title { font-size: 11px; font-weight: 700; color: var(--brand); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 10px; }
+  .demo-account-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    cursor: pointer; margin-bottom: 6px; transition: all .15s; text-align: left;
+  }
+  .demo-account-btn:last-child { margin-bottom: 0; }
+  .demo-account-btn:hover { border-color: var(--brand); background: #fff; }
+  .demo-account-btn .da-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; flex-shrink: 0; }
+  .demo-account-btn .da-info { flex: 1; min-width: 0; }
+  .demo-account-btn .da-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .demo-account-btn .da-role { font-size: 11px; color: var(--text-3); }
+  .demo-account-btn .da-creds { font-size: 10px; color: var(--text-3); font-family: monospace; margin-top: 1px; }
+  .login-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0; color: var(--text-3); font-size: 12px; }
+  .login-divider::before, .login-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .login-error { background: #FFF1F2; border: 1px solid #FECDD3; border-radius: 8px; padding: 10px 14px; font-size: 13px; color: #BE123C; margin-bottom: 14px; display: none; }
+
+  /* ── Logout button in sidebar ── */
+  .logout-btn {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px;
+    background: none; border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+    font-size: 12px; font-weight: 600; color: var(--text-2); margin-top: 10px; transition: all .15s;
+  }
+  .logout-btn:hover { background: #FFF1F2; border-color: #FECDD3; color: #BE123C; }
+
+  @media (max-width: 768px) {
+    :root { --sidebar-w: 0px; }
+    #sidebar { transform: translateX(-240px); width: 240px; }
+    #sidebar.open { transform: translateX(0); }
+    #main { margin-left: 0; }
+    .menu-toggle { display: block; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+    .steps { gap: 4px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Login Screen -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="logo-icon">🎫</div>
+      <div class="logo-text">Event<span>Flow</span></div>
+    </div>
+    <div class="login-heading">Welcome back</div>
+    <div class="login-sub">Sign in to manage your events and bookings</div>
+
+    <div class="demo-accounts">
+      <div class="demo-accounts-title">✨ Quick sign-in — pick an account</div>
+      <button class="demo-account-btn" onclick="fillDemo('admin@eventflow.in','admin123')">
+        <div class="da-avatar" style="background:#4F46E5">AD</div>
+        <div class="da-info">
+          <div class="da-name">Admin User</div>
+          <div class="da-role">Event Manager · Full access</div>
+          <div class="da-creds">admin@eventflow.in / admin123</div>
+        </div>
+        <span style="font-size:12px;color:var(--brand)">→</span>
+      </button>
+      <button class="demo-account-btn" onclick="fillDemo('priya@eventflow.in','priya123')">
+        <div class="da-avatar" style="background:#10B981">PR</div>
+        <div class="da-info">
+          <div class="da-name">Priya Sharma</div>
+          <div class="da-role">Organiser · Create &amp; manage events</div>
+          <div class="da-creds">priya@eventflow.in / priya123</div>
+        </div>
+        <span style="font-size:12px;color:var(--brand)">→</span>
+      </button>
+      <button class="demo-account-btn" onclick="fillDemo('rohan@eventflow.in','rohan123')">
+        <div class="da-avatar" style="background:#F59E0B">RJ</div>
+        <div class="da-info">
+          <div class="da-name">Rohan Joshi</div>
+          <div class="da-role">Viewer · Read-only access</div>
+          <div class="da-creds">rohan@eventflow.in / rohan123</div>
+        </div>
+        <span style="font-size:12px;color:var(--brand)">→</span>
+      </button>
+    </div>
+
+    <div class="login-divider">or sign in manually</div>
+
+    <div id="login-error" class="login-error">Incorrect email or password. Try one of the demo accounts above.</div>
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="login-email" placeholder="you@eventflow.in" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="doLogin()">Sign in →</button>
+  </div>
+</div>
+
+<!-- Sidebar -->
+<aside id="sidebar">
+  <div class="logo">
+    <div class="logo-icon">🎫</div>
+    <div class="logo-text">Event<span>Flow</span></div>
+  </div>
+  <nav>
+    <div class="nav-section">Main</div>
+    <div class="nav-item active" data-page="dashboard">
+      <span class="icon">📊</span> Dashboard
+    </div>
+    <div class="nav-item" data-page="events">
+      <span class="icon">🎪</span> Events
+    </div>
+    <div class="nav-item" data-page="create-event">
+      <span class="icon">➕</span> Create Event
+    </div>
+    <div class="nav-section">Tickets</div>
+    <div class="nav-item" data-page="bookings">
+      <span class="icon">🎟️</span> Bookings
+      <span class="badge" id="booking-badge">0</span>
+    </div>
+    <div class="nav-item" data-page="qr-checkin">
+      <span class="icon">📱</span> QR Check-in
+    </div>
+    <div class="nav-section">Finance</div>
+    <div class="nav-item" data-page="payments">
+      <span class="icon">💳</span> Payments
+    </div>
+    <div class="nav-section">Reports</div>
+    <div class="nav-item" data-page="analytics">
+      <span class="icon">📈</span> Analytics
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-row">
+      <div class="avatar" id="sidebar-avatar">AD</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebar-name">Admin User</div>
+        <div class="user-role" id="sidebar-role">Event Manager</div>
+      </div>
+    </div>
+    <button class="logout-btn" onclick="doLogout()">🚪 Sign out</button>
+  </div>
+</aside>
+
+<!-- Main -->
+<div id="main">
+  <!-- Topbar -->
+  <div class="topbar">
+    <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+    <div class="topbar-title" id="page-title">Dashboard</div>
+    <div class="topbar-actions">
+      <button class="btn-icon" title="Notifications">🔔</button>
+      <button class="btn btn-primary btn-sm" onclick="navigate('create-event')">+ New Event</button>
+    </div>
+  </div>
+
+  <!-- ══ DASHBOARD ══ -->
+  <div id="page-dashboard" class="page active">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon">🎪</div>
+        <div class="stat-label">Total Events</div>
+        <div class="stat-value" id="stat-events">0</div>
+        <div class="stat-sub">All time</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🎟️</div>
+        <div class="stat-label">Tickets Sold</div>
+        <div class="stat-value" id="stat-tickets">0</div>
+        <div class="stat-sub">Total bookings</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">💰</div>
+        <div class="stat-label">Revenue</div>
+        <div class="stat-value" id="stat-revenue">₹0</div>
+        <div class="stat-sub">Gross earnings</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">✅</div>
+        <div class="stat-label">Checked In</div>
+        <div class="stat-value" id="stat-checkins">0</div>
+        <div class="stat-sub">QR verified</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:20px">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Revenue Overview</div></div>
+        <div class="card-body"><div class="chart-box"><canvas id="revenueChart"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Bookings by Category</div></div>
+        <div class="card-body"><div class="chart-box"><canvas id="categoryChart"></canvas></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Recent Bookings</div>
+        <button class="btn btn-outline btn-sm" onclick="navigate('bookings')">View all</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Attendee</th><th>Event</th><th>Tickets</th><th>Amount</th><th>Status</th></tr>
+          </thead>
+          <tbody id="recent-bookings-table">
+            <tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:30px">No bookings yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ EVENTS LIST ══ -->
+  <div id="page-events" class="page">
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <div class="search-bar" style="flex:1;min-width:200px">
+        <input type="text" id="event-search" placeholder="Search events…" oninput="renderEvents()">
+      </div>
+      <select id="event-filter" onchange="renderEvents()" style="width:160px">
+        <option value="">All categories</option>
+        <option>Conference</option>
+        <option>Concert</option>
+        <option>Workshop</option>
+        <option>Sports</option>
+        <option>Networking</option>
+        <option>Exhibition</option>
+      </select>
+      <button class="btn btn-primary" onclick="navigate('create-event')">+ Create Event</button>
+    </div>
+    <div class="grid-3" id="events-grid"></div>
+  </div>
+
+  <!-- ══ CREATE EVENT ══ -->
+  <div id="page-create-event" class="page">
+    <div style="max-width:680px;margin:0 auto">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Event Details</div></div>
+        <div class="card-body">
+          <div class="form-group">
+            <label>Event Title *</label>
+            <input type="text" id="ev-title" placeholder="e.g. Tech Summit 2026" oninput="clearFieldError(this)">
+            <div class="field-error" id="err-ev-title">Please enter an event title</div>
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="ev-desc" placeholder="Describe your event…"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Category *</label>
+              <select id="ev-cat" onchange="clearFieldError(this)">
+                <option value="">Select category</option>
+                <option>Conference</option>
+                <option>Concert</option>
+                <option>Workshop</option>
+                <option>Sports</option>
+                <option>Networking</option>
+                <option>Exhibition</option>
+              </select>
+              <div class="field-error" id="err-ev-cat">Please select a category</div>
+            </div>
+            <div class="form-group">
+              <label>Venue *</label>
+              <input type="text" id="ev-venue" placeholder="e.g. Mumbai Convention Centre" oninput="clearFieldError(this)">
+              <div class="field-error" id="err-ev-venue">Please enter a venue</div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Date *</label>
+              <input type="date" id="ev-date" onchange="clearFieldError(this)">
+              <div class="field-error" id="err-ev-date">Please pick a date</div>
+            </div>
+            <div class="form-group">
+              <label>Time *</label>
+              <input type="time" id="ev-time" onchange="clearFieldError(this)">
+              <div class="field-error" id="err-ev-time">Please pick a time</div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ticket Price (₹) *</label>
+              <input type="number" id="ev-price" placeholder="0" min="0" oninput="clearFieldError(this)">
+              <div class="form-hint">Leave blank or 0 for a free event</div>
+            </div>
+            <div class="form-group">
+              <label>Total Seats *</label>
+              <input type="number" id="ev-seats" placeholder="100" min="1" oninput="clearFieldError(this)">
+              <div class="field-error" id="err-ev-seats">Please enter at least 1 seat</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Organiser Name</label>
+            <input type="text" id="ev-organiser" placeholder="Your name or company">
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+        <button class="btn btn-outline" onclick="navigate('events')">Cancel</button>
+        <button class="btn btn-primary" onclick="createEvent()">Create Event</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ BOOKINGS ══ -->
+  <div id="page-bookings" class="page">
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <div class="search-bar" style="flex:1;min-width:200px">
+        <input type="text" id="booking-search" placeholder="Search by name, event…" oninput="renderBookings()">
+      </div>
+      <select id="booking-status-filter" onchange="renderBookings()" style="width:160px">
+        <option value="">All statuses</option>
+        <option>Confirmed</option>
+        <option>Pending</option>
+        <option>Cancelled</option>
+      </select>
+    </div>
+    <div class="card" style="margin-bottom:24px">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Booking ID</th><th>Attendee</th><th>Event</th><th>Qty</th><th>Amount</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="bookings-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- My Booking History per event -->
+    <div class="card-header" style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;padding:16px 20px">
+      <div class="card-title">📋 My Booking History by Event</div>
+    </div>
+    <div id="booking-history-by-event" style="border:1px solid var(--border);border-top:none;border-radius:0 0 var(--radius) var(--radius);overflow:hidden"></div>
+  </div>
+
+  <!-- ══ QR CHECK-IN ══ -->
+  <div id="page-qr-checkin" class="page">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px;margin:0 auto" class="qr-grid">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Generate Ticket QR</div></div>
+        <div class="card-body">
+          <div class="form-group">
+            <label>Select Booking</label>
+            <select id="qr-booking-select" onchange="generateQR()">
+              <option value="">— Choose a booking —</option>
+            </select>
+          </div>
+          <div id="qr-container" style="display:none">
+            <div id="qr-canvas"></div>
+            <div class="qr-ticket-info">
+              <div class="qr-ticket-id" id="qr-ticket-id"></div>
+              <div style="font-size:13px;color:var(--text-2);margin-top:4px" id="qr-ticket-event"></div>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="printQR()">🖨️ Print QR</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Scan / Manual Check-in</div></div>
+        <div class="card-body">
+          <div class="form-group">
+            <label>Enter Booking ID</label>
+            <div class="checkin-input-row">
+              <input type="text" id="checkin-input" placeholder="e.g. BK-001" style="text-transform:uppercase">
+              <button class="btn btn-primary" onclick="doCheckin()">Check In</button>
+            </div>
+          </div>
+          <div id="checkin-result" style="margin-top:16px"></div>
+          <div style="margin-top:20px">
+            <div class="card-title" style="font-size:13px;margin-bottom:10px">Today's Check-ins</div>
+            <div id="checkin-list" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PAYMENTS ══ -->
+  <div id="page-payments" class="page">
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:20px;max-width:1000px" class="pay-grid">
+      <div>
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-header"><div class="card-title">Book Tickets & Pay</div></div>
+          <div class="card-body">
+            <div class="steps" id="pay-steps">
+              <div class="step active" id="step-1"><div class="step-circle">1</div><div class="step-label">Select</div></div>
+              <div class="step" id="step-2"><div class="step-circle">2</div><div class="step-label">Details</div></div>
+              <div class="step" id="step-3"><div class="step-circle">3</div><div class="step-label">Payment</div></div>
+              <div class="step" id="step-4"><div class="step-circle">4</div><div class="step-label">Confirm</div></div>
+            </div>
+
+            <div id="pay-step-1">
+              <div class="form-group">
+                <label>Select Event</label>
+                <select id="pay-event" onchange="updatePaySummary()">
+                  <option value="">— Choose event —</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Number of Tickets</label>
+                <input type="number" id="pay-qty" value="1" min="1" max="10" onchange="updatePaySummary()">
+              </div>
+              <button class="btn btn-primary" onclick="payNext(1)">Continue →</button>
+            </div>
+
+            <div id="pay-step-2" style="display:none">
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Full Name *</label>
+                  <input type="text" id="pay-name" placeholder="Your full name">
+                </div>
+                <div class="form-group">
+                  <label>Email *</label>
+                  <input type="email" id="pay-email" placeholder="you@email.com">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Phone</label>
+                <input type="text" id="pay-phone" placeholder="+91 98765 43210">
+              </div>
+              <div style="display:flex;gap:10px">
+                <button class="btn btn-outline" onclick="payBack(2)">← Back</button>
+                <button class="btn btn-primary" onclick="payNext(2)">Continue →</button>
+              </div>
+            </div>
+
+            <div id="pay-step-3" style="display:none">
+              <div class="form-group">
+                <label>Payment Method</label>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px" id="pay-method-options">
+                  <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-weight:400">
+                    <input type="radio" name="pay-method" value="card" checked> 💳 Credit / Debit Card
+                  </label>
+                  <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-weight:400">
+                    <input type="radio" name="pay-method" value="upi"> 📱 UPI / GPay / PhonePe
+                  </label>
+                  <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-weight:400">
+                    <input type="radio" name="pay-method" value="netbanking"> 🏦 Net Banking
+                  </label>
+                </div>
+              </div>
+              <div id="card-fields">
+                <div class="form-group">
+                  <label>Card Number</label>
+                  <input type="text" id="pay-card" placeholder="4242 4242 4242 4242" maxlength="19" oninput="formatCard(this)">
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Expiry (MM/YY)</label>
+                    <input type="text" id="pay-expiry" placeholder="12/27" maxlength="5">
+                  </div>
+                  <div class="form-group">
+                    <label>CVV</label>
+                    <input type="text" id="pay-cvv" placeholder="•••" maxlength="3">
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;gap:10px">
+                <button class="btn btn-outline" onclick="payBack(3)">← Back</button>
+                <button class="btn btn-success" onclick="payNow()" id="pay-btn">🔒 Pay Now</button>
+              </div>
+            </div>
+
+            <div id="pay-step-4" style="display:none;text-align:center;padding:20px 0">
+              <div style="font-size:60px;margin-bottom:12px">🎉</div>
+              <div style="font-size:20px;font-weight:800;color:var(--success);margin-bottom:6px">Booking Confirmed!</div>
+              <div style="font-size:14px;color:var(--text-2);margin-bottom:20px" id="confirm-msg"></div>
+              <div id="confirm-ticket"></div>
+              <div style="display:flex;gap:10px;justify-content:center;margin-top:20px">
+                <button class="btn btn-outline" onclick="navigate('bookings')">View Bookings</button>
+                <button class="btn btn-primary" onclick="resetPay()">Book Again</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="position:sticky;top:76px">
+          <div class="card-header"><div class="card-title">Order Summary</div></div>
+          <div class="card-body" id="order-summary">
+            <div style="color:var(--text-3);font-size:13px">Select an event to see summary</div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="card-header"><div class="card-title">Payment History</div></div>
+          <div class="card-body" style="padding:0">
+            <div id="payment-history" style="max-height:300px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ANALYTICS ══ -->
+  <div id="page-analytics" class="page">
+    <div class="stats-grid" style="margin-bottom:20px">
+      <div class="stat-card">
+        <div class="stat-icon">🎯</div>
+        <div class="stat-label">Avg Occupancy</div>
+        <div class="stat-value" id="an-occ">0%</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">💵</div>
+        <div class="stat-label">Avg Ticket Price</div>
+        <div class="stat-value" id="an-avg">₹0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📍</div>
+        <div class="stat-label">Top Category</div>
+        <div class="stat-value" style="font-size:16px" id="an-cat">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🏆</div>
+        <div class="stat-label">Best Event</div>
+        <div class="stat-value" style="font-size:14px" id="an-best">—</div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-bottom:20px">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Monthly Bookings</div></div>
+        <div class="card-body"><div class="chart-box"><canvas id="monthlyChart"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Revenue by Event</div></div>
+        <div class="card-body"><div class="chart-box"><canvas id="eventRevenueChart"></canvas></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">Event Performance</div></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Event</th><th>Date</th><th>Seats Sold</th><th>Capacity</th><th>Revenue</th><th>Occupancy</th></tr>
+          </thead>
+          <tbody id="perf-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Event Detail Modal -->
+<div class="modal-overlay" id="event-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-event-title">Event Title</div>
+      <button class="modal-close" onclick="closeModal('event-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="modal-event-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('event-modal')">Close</button>
+      <button class="btn btn-primary" id="modal-book-btn">Book Tickets →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+let state = {
+  events: [],
+  bookings: [],
+  checkins: [],
+  nextBookingId: 1,
+  nextEventId: 1
+};
+
+const CATEGORY_EMOJI = {
+  Conference:'🎤', Concert:'🎵', Workshop:'🛠️', Sports:'⚽', Networking:'🤝', Exhibition:'🖼️'
+};
+
+/* ═══════════════════════════════════════════════
+   SEED DATA
+═══════════════════════════════════════════════ */
+function seedData() {
+  const today = new Date();
+  const fmt = (d) => d.toISOString().split('T')[0];
+  const future = (n) => { let d = new Date(today); d.setDate(d.getDate()+n); return fmt(d); };
+
+  state.events = [
+    { id:'EV001', title:'Mumbai Tech Summit 2026', desc:'Annual gathering of tech leaders, startups and innovators.', category:'Conference', venue:'MMRDA Grounds, BKC', date: future(15), time:'09:00', price:1500, seats:500, sold:320, organiser:'TechMumbai', created: Date.now()-86400000*5 },
+    { id:'EV002', title:'Arijit Singh Live Concert', desc:'An unforgettable evening with India\'s most loved singer.', category:'Concert', venue:'NSCI Dome, Worli', date: future(22), time:'19:00', price:2500, seats:3000, sold:2800, organiser:'LiveEvents Co.', created: Date.now()-86400000*3 },
+    { id:'EV003', title:'Full Stack Dev Workshop', desc:'Hands-on MERN stack workshop for beginners to advanced.', category:'Workshop', venue:'WeWork, Lower Parel', date: future(8), time:'10:00', price:800, seats:60, sold:48, organiser:'CodeCraft', created: Date.now()-86400000*2 },
+    { id:'EV004', title:'IPL Fan Fest 2026', desc:'Watch the finals live on giant screens with food & games.', category:'Sports', venue:'Azad Maidan', date: future(5), time:'18:00', price:200, seats:2000, sold:1500, organiser:'Cricket Fans Hub', created: Date.now()-86400000 },
+    { id:'EV005', title:'Startup Networking Night', desc:'Connect with 500+ founders, investors and mentors.', category:'Networking', venue:'The Bombay Canteen, Parel', date: future(12), time:'18:30', price:500, seats:200, sold:130, organiser:'Founders Circle', created: Date.now()-86400000*4 },
+    { id:'EV006', title:'Modern Art Exhibition', desc:'Explore contemporary art from 50 Indian artists.', category:'Exhibition', venue:'NGMA Mumbai', date: future(30), time:'11:00', price:300, seats:800, sold:200, organiser:'Art Mumbai', created: Date.now() },
+  ];
+
+  state.nextEventId = state.events.length + 1;
+
+  const names = ['Riya Sharma','Aakash Mehta','Priya Patel','Rohan Joshi','Sneha Nair','Vivek Kumar','Ananya Singh','Dev Malhotra'];
+  const emails = ['riya@mail.com','aakash@mail.com','priya@mail.com','rohan@mail.com','sneha@mail.com','vivek@mail.com','ananya@mail.com','dev@mail.com'];
+
+  state.events.forEach((ev, i) => {
+    if (ev.sold > 0) {
+      const qty = Math.ceil(ev.sold / 4);
+      for (let j = 0; j < 3; j++) {
+        const ni = (i * 3 + j) % names.length;
+        const q = j === 0 ? qty : Math.floor(qty/2)+1;
+        const bk = {
+          id: 'BK-' + String(state.nextBookingId++).padStart(3,'0'),
+          eventId: ev.id, eventTitle: ev.title, name: names[ni], email: emails[ni],
+          phone: '+91 98' + Math.floor(10000000+Math.random()*89999999),
+          qty: q, amount: ev.price * q,
+          status: j===0?'Confirmed':j===1?'Confirmed':'Pending',
+          method: ['card','upi','netbanking'][j%3],
+          checkedIn: j===0, date: new Date(Date.now()-86400000*(3-j)).toLocaleDateString()
+        };
+        state.bookings.push(bk);
+        if (bk.checkedIn) state.checkins.push(bk.id);
+      }
+    }
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════════ */
+const PAGE_TITLES = {
+  dashboard:'Dashboard', events:'Events', 'create-event':'Create Event',
+  bookings:'Bookings', 'qr-checkin':'QR Check-in', payments:'Payments & Booking', analytics:'Analytics'
+};
+
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  document.querySelector(`[data-page="${page}"]`)?.classList.add('active');
+  document.getElementById('page-title').textContent = PAGE_TITLES[page] || page;
+  closeSidebar();
+  if (page === 'dashboard') refreshDashboard();
+  if (page === 'events') renderEvents();
+  if (page === 'bookings') renderBookings();
+  if (page === 'qr-checkin') refreshQRPage();
+  if (page === 'payments') refreshPayPage();
+  if (page === 'analytics') refreshAnalytics();
+}
+
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => navigate(item.dataset.page));
+});
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+/* ═══════════════════════════════════════════════
+   DASHBOARD
+═══════════════════════════════════════════════ */
+let revenueChart, categoryChart;
+function refreshDashboard() {
+  const totalRevenue = state.bookings.filter(b=>b.status==='Confirmed').reduce((s,b)=>s+b.amount,0);
+  const totalTickets = state.bookings.filter(b=>b.status==='Confirmed').reduce((s,b)=>s+b.qty,0);
+  document.getElementById('stat-events').textContent = state.events.length;
+  document.getElementById('stat-tickets').textContent = totalTickets;
+  document.getElementById('stat-revenue').textContent = '₹'+totalRevenue.toLocaleString();
+  document.getElementById('stat-checkins').textContent = state.checkins.length;
+  document.getElementById('booking-badge').textContent = state.bookings.filter(b=>b.status==='Confirmed').length;
+
+  // Recent bookings table
+  const tbody = document.getElementById('recent-bookings-table');
+  const recent = [...state.bookings].reverse().slice(0,5);
+  if (recent.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:30px">No bookings yet</td></tr>';
+  } else {
+    tbody.innerHTML = recent.map(b=>`
+      <tr>
+        <td><strong>${b.name}</strong><br><span style="font-size:11px;color:var(--text-3)">${b.email}</span></td>
+        <td>${b.eventTitle}</td>
+        <td>${b.qty}</td>
+        <td style="font-weight:600">₹${b.amount.toLocaleString()}</td>
+        <td><span class="badge ${b.status==='Confirmed'?'badge-green':b.status==='Pending'?'badge-amber':'badge-red'}">${b.status}</span></td>
+      </tr>`).join('');
+  }
+
+  // Revenue chart
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const revData = Array(6).fill(0);
+  state.bookings.filter(b=>b.status==='Confirmed').forEach(b=>{ revData[Math.floor(Math.random()*6)] += b.amount; });
+  if (revenueChart) revenueChart.destroy();
+  revenueChart = new Chart(document.getElementById('revenueChart'), {
+    type:'bar',
+    data:{ labels: months.slice(0,6), datasets:[{ label:'Revenue (₹)', data:revData, backgroundColor:'rgba(79,70,229,.7)', borderRadius:6 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{ticks:{callback:v=>'₹'+v.toLocaleString()}}} }
+  });
+
+  // Category pie
+  const catCount = {};
+  state.bookings.forEach(b=>{ const ev=state.events.find(e=>e.id===b.eventId); if(ev) catCount[ev.category]=(catCount[ev.category]||0)+b.qty; });
+  if (categoryChart) categoryChart.destroy();
+  categoryChart = new Chart(document.getElementById('categoryChart'), {
+    type:'doughnut',
+    data:{ labels: Object.keys(catCount), datasets:[{ data: Object.values(catCount), backgroundColor:['#4F46E5','#06B6D4','#10B981','#F59E0B','#EF4444','#8B5CF6'], borderWidth:0 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'right'}} }
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   EVENTS
+═══════════════════════════════════════════════ */
+function renderEvents() {
+  const q = document.getElementById('event-search')?.value.toLowerCase() || '';
+  const cat = document.getElementById('event-filter')?.value || '';
+  const filtered = state.events.filter(e =>
+    (!q || e.title.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q)) &&
+    (!cat || e.category === cat)
+  );
+  const grid = document.getElementById('events-grid');
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="icon">🎪</div><h3>No events found</h3><p>Try adjusting your filters</p></div>';
+    return;
+  }
+  grid.innerHTML = filtered.map(ev => {
+    const pct = Math.round((ev.sold/ev.seats)*100);
+    const avail = ev.seats - ev.sold;
+    const bg = { Conference:'#EFF6FF', Concert:'#FFF1F2', Workshop:'#F0FDF4', Sports:'#FFFBEB', Networking:'#F5F3FF', Exhibition:'#ECFEFF' }[ev.category] || '#F8FAFC';
+    return `<div class="event-card" onclick="openEventModal('${ev.id}')">
+      <div class="event-card-banner" style="background:${bg}">${CATEGORY_EMOJI[ev.category]||'🎪'}</div>
+      <div class="event-card-body">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
+          <div class="event-card-title">${ev.title}</div>
+          <span class="badge badge-purple" style="flex-shrink:0">${ev.category}</span>
+        </div>
+        <div class="event-card-meta">
+          <span>📅 ${new Date(ev.date).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})} &nbsp;⏰ ${ev.time}</span>
+          <span>📍 ${ev.venue}</span>
+        </div>
+        <div class="progress-bar" style="margin-bottom:6px"><div class="progress-fill" style="width:${pct}%;background:${pct>85?'var(--danger)':pct>60?'var(--warning)':'var(--brand)'}"></div></div>
+        <div class="event-card-footer">
+          <div class="price-tag">₹${ev.price.toLocaleString()}</div>
+          <div class="seats-left">${avail} seats left</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openEventModal(id) {
+  const ev = state.events.find(e=>e.id===id);
+  if (!ev) return;
+  document.getElementById('modal-event-title').textContent = ev.title;
+  const avail = ev.seats - ev.sold;
+  document.getElementById('modal-event-body').innerHTML = `
+    <div style="font-size:40px;text-align:center;padding:16px;background:var(--surface);border-radius:10px;margin-bottom:16px">${CATEGORY_EMOJI[ev.category]||'🎪'}</div>
+    <p style="color:var(--text-2);margin-bottom:16px;line-height:1.6">${ev.desc}</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:var(--surface);padding:12px;border-radius:8px"><div style="font-size:11px;color:var(--text-3);margin-bottom:4px">DATE & TIME</div><div style="font-size:13px;font-weight:600">${new Date(ev.date).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})} at ${ev.time}</div></div>
+      <div style="background:var(--surface);padding:12px;border-radius:8px"><div style="font-size:11px;color:var(--text-3);margin-bottom:4px">VENUE</div><div style="font-size:13px;font-weight:600">${ev.venue}</div></div>
+      <div style="background:var(--surface);padding:12px;border-radius:8px"><div style="font-size:11px;color:var(--text-3);margin-bottom:4px">TICKET PRICE</div><div style="font-size:18px;font-weight:800;color:var(--brand)">₹${ev.price.toLocaleString()}</div></div>
+      <div style="background:var(--surface);padding:12px;border-radius:8px"><div style="font-size:11px;color:var(--text-3);margin-bottom:4px">AVAILABILITY</div><div style="font-size:13px;font-weight:600">${avail} / ${ev.seats} seats</div></div>
+    </div>
+    <div style="margin-top:12px;background:var(--surface);padding:12px;border-radius:8px"><div style="font-size:11px;color:var(--text-3);margin-bottom:4px">ORGANISER</div><div style="font-size:13px;font-weight:600">${ev.organiser}</div></div>`;
+  document.getElementById('modal-book-btn').onclick = () => { closeModal('event-modal'); navigate('payments'); setTimeout(()=>{ const sel=document.getElementById('pay-event'); sel.value=ev.id; updatePaySummary(); },100); };
+  document.getElementById('event-modal').classList.add('open');
+}
+
+/* ═══════════════════════════════════════════════
+   CREATE EVENT
+═══════════════════════════════════════════════ */
+function createEvent() {
+  const title = document.getElementById('ev-title').value.trim();
+  const cat = document.getElementById('ev-cat').value;
+  const venue = document.getElementById('ev-venue').value.trim();
+  const date = document.getElementById('ev-date').value;
+  const time = document.getElementById('ev-time').value;
+  const price = parseInt(document.getElementById('ev-price').value) || 0;
+  const seats = parseInt(document.getElementById('ev-seats').value) || 0;
+  const desc = document.getElementById('ev-desc').value.trim();
+  const organiser = document.getElementById('ev-organiser').value.trim() || 'Organiser';
+
+  // Inline field-level validation
+  const checks = [
+    { id: 'ev-title',  valid: title.length > 0,    err: 'err-ev-title'  },
+    { id: 'ev-cat',    valid: cat !== '',           err: 'err-ev-cat'    },
+    { id: 'ev-venue',  valid: venue.length > 0,    err: 'err-ev-venue'  },
+    { id: 'ev-date',   valid: date !== '',          err: 'err-ev-date'   },
+    { id: 'ev-time',   valid: time !== '',          err: 'err-ev-time'   },
+    { id: 'ev-seats',  valid: seats >= 1,           err: 'err-ev-seats'  },
+  ];
+  let hasError = false;
+  checks.forEach(c => {
+    const el = document.getElementById(c.id);
+    const errEl = document.getElementById(c.err);
+    if (!c.valid) {
+      el.classList.add('invalid');
+      errEl.style.display = 'block';
+      hasError = true;
+    } else {
+      el.classList.remove('invalid');
+      errEl.style.display = 'none';
+    }
+  });
+  if (hasError) return;
+
+  const id = 'EV' + String(state.nextEventId++).padStart(3,'0');
+  state.events.unshift({ id, title, desc, category:cat, venue, date, time, price, seats, sold:0, organiser, created:Date.now() });
+
+  // Reset form
+  ['ev-title','ev-desc','ev-venue','ev-date','ev-time','ev-price','ev-seats','ev-organiser'].forEach(f=>{ document.getElementById(f).value=''; document.getElementById(f).classList.remove('invalid'); });
+  document.getElementById('ev-cat').value='';
+  document.getElementById('ev-cat').classList.remove('invalid');
+  document.querySelectorAll('.field-error').forEach(e=>e.style.display='none');
+
+  // Immediately add new event to the payment dropdown if it has seats
+  const paySelect = document.getElementById('pay-event');
+  const ev = state.events[0]; // just unshifted
+  if (ev.seats > 0) {
+    const opt = document.createElement('option');
+    opt.value = ev.id;
+    opt.textContent = `${ev.title} – ₹${ev.price.toLocaleString()}`;
+    paySelect.appendChild(opt);
+  }
+
+  showToast('Event created successfully! 🎉', 'success');
+  navigate('events');
+}
+
+function clearFieldError(el) {
+  el.classList.remove('invalid');
+  const errEl = document.getElementById('err-' + el.id);
+  if (errEl) errEl.style.display = 'none';
+}
+
+/* ═══════════════════════════════════════════════
+   BOOKINGS
+═══════════════════════════════════════════════ */
+function renderBookings() {
+  const q = (document.getElementById('booking-search')?.value || '').toLowerCase();
+  const sf = document.getElementById('booking-status-filter')?.value || '';
+  const filtered = state.bookings.filter(b=>
+    (!q || b.name.toLowerCase().includes(q) || b.eventTitle.toLowerCase().includes(q) || b.id.toLowerCase().includes(q)) &&
+    (!sf || b.status===sf)
+  );
+  const tbody = document.getElementById('bookings-table');
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:30px">No bookings found</td></tr>';
+  } else {
+    tbody.innerHTML = [...filtered].reverse().map(b=>`
+    <tr>
+      <td><span style="font-family:monospace;font-weight:700;color:var(--brand)">${b.id}</span></td>
+      <td><strong>${b.name}</strong><br><span style="font-size:11px;color:var(--text-3)">${b.email}</span></td>
+      <td>${b.eventTitle}</td>
+      <td>${b.qty}</td>
+      <td style="font-weight:600">₹${b.amount.toLocaleString()}</td>
+      <td><span class="badge ${b.status==='Confirmed'?'badge-green':b.status==='Pending'?'badge-amber':'badge-red'}">${b.status}</span>
+        ${b.checkedIn?'<span class="badge badge-blue" style="margin-left:4px">✓ In</span>':''}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="viewTicket('${b.id}')">🎫 Ticket</button>
+      </td>
+    </tr>`).join('');
+  }
+  renderBookingHistoryByEvent();
+}
+
+function renderBookingHistoryByEvent() {
+  const container = document.getElementById('booking-history-by-event');
+  // Group bookings by eventId, preserving event order
+  const eventOrder = state.events.map(e => e.id);
+  const byEvent = {};
+  state.bookings.forEach(b => {
+    if (!byEvent[b.eventId]) byEvent[b.eventId] = [];
+    byEvent[b.eventId].push(b);
+  });
+
+  const eventIds = eventOrder.filter(id => byEvent[id]);
+  // Also include orphaned bookings (events deleted/unknown)
+  Object.keys(byEvent).forEach(id => { if (!eventIds.includes(id)) eventIds.push(id); });
+
+  if (!eventIds.length) {
+    container.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-3);font-size:13px">No booking history yet</div>';
+    return;
+  }
+
+  container.innerHTML = eventIds.map((evId, idx) => {
+    const ev = state.events.find(e => e.id === evId);
+    const bks = byEvent[evId];
+    const confirmed = bks.filter(b => b.status === 'Confirmed');
+    const totalQty = confirmed.reduce((s,b) => s+b.qty, 0);
+    const totalAmt = confirmed.reduce((s,b) => s+b.amount, 0);
+    const bg = { Conference:'#EFF6FF', Concert:'#FFF1F2', Workshop:'#F0FDF4', Sports:'#FFFBEB', Networking:'#F5F3FF', Exhibition:'#ECFEFF' }[ev?.category] || '#F8FAFC';
+    const emoji = CATEGORY_EMOJI[ev?.category] || '🎪';
+    const borderTop = idx > 0 ? 'border-top:1px solid var(--border);' : '';
+    return `
+      <div style="${borderTop}padding:0">
+        <div style="display:flex;align-items:center;gap:12px;padding:14px 20px;background:${bg}">
+          <div style="font-size:24px">${emoji}</div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ev?.title || evId}</div>
+            <div style="font-size:11px;color:var(--text-2);margin-top:2px">${ev ? `📅 ${new Date(ev.date).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})} · 📍 ${ev.venue}` : 'Event details unavailable'}</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0">
+            <div style="font-size:13px;font-weight:700;color:var(--brand)">₹${totalAmt.toLocaleString()}</div>
+            <div style="font-size:11px;color:var(--text-3)">${totalQty} confirmed ticket${totalQty!==1?'s':''}</div>
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead>
+              <tr>
+                <th style="padding:8px 20px;text-align:left;font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px;background:var(--surface);border-bottom:1px solid var(--border)">Booking ID</th>
+                <th style="padding:8px 14px;text-align:left;font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px;background:var(--surface);border-bottom:1px solid var(--border)">Attendee</th>
+                <th style="padding:8px 14px;text-align:left;font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px;background:var(--surface);border-bottom:1px solid var(--border)">Qty</th>
+                <th style="padding:8px 14px;text-align:left;font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px;background:var(--surface);border-bottom:1px solid var(--border)">Amount</th>
+                <th style="padding:8px 14px;text-align:left;font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px;background:var(--surface);border-bottom:1px solid var(--border)">Status</th>
+                <th style="padding:8px 14px;text-align:left;font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px;background:var(--surface);border-bottom:1px solid var(--border)">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${bks.map((b,i) => `
+              <tr style="${i<bks.length-1?'border-bottom:1px solid var(--border)':''}">
+                <td style="padding:10px 20px;font-family:monospace;font-weight:700;color:var(--brand)">${b.id}</td>
+                <td style="padding:10px 14px;color:var(--text-2)"><strong style="color:var(--text)">${b.name}</strong><br><span style="font-size:10px;color:var(--text-3)">${b.email}</span></td>
+                <td style="padding:10px 14px;color:var(--text-2)">${b.qty}</td>
+                <td style="padding:10px 14px;font-weight:600;color:var(--text)">₹${b.amount.toLocaleString()}</td>
+                <td style="padding:10px 14px"><span class="badge ${b.status==='Confirmed'?'badge-green':b.status==='Pending'?'badge-amber':'badge-red'}">${b.status}</span>${b.checkedIn?' <span class="badge badge-blue">✓ In</span>':''}</td>
+                <td style="padding:10px 14px;color:var(--text-3);font-size:11px">${b.date}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function viewTicket(id) {
+  const b = state.bookings.find(x=>x.id===id);
+  if (!b) return;
+  navigate('qr-checkin');
+  setTimeout(()=>{
+    const sel = document.getElementById('qr-booking-select');
+    sel.value = id;
+    generateQR();
+  },100);
+}
+
+/* ═══════════════════════════════════════════════
+   QR CHECK-IN
+═══════════════════════════════════════════════ */
+function refreshQRPage() {
+  const sel = document.getElementById('qr-booking-select');
+  sel.innerHTML = '<option value="">— Choose a booking —</option>';
+  state.bookings.filter(b=>b.status==='Confirmed').forEach(b=>{
+    sel.innerHTML += `<option value="${b.id}">${b.id} – ${b.name} (${b.eventTitle})</option>`;
+  });
+  renderCheckinList();
+}
+
+function generateQR() {
+  const id = document.getElementById('qr-booking-select').value;
+  const container = document.getElementById('qr-container');
+  if (!id) { container.style.display='none'; return; }
+  const b = state.bookings.find(x=>x.id===id);
+  if (!b) return;
+  container.style.display='flex';
+  const canvas = document.getElementById('qr-canvas');
+  canvas.innerHTML = '';
+  new QRCode(canvas, { text: JSON.stringify({id:b.id,name:b.name,event:b.eventTitle,qty:b.qty}), width:160, height:160, colorDark:'#0F172A', colorLight:'#ffffff' });
+  document.getElementById('qr-ticket-id').textContent = b.id;
+  document.getElementById('qr-ticket-event').textContent = b.eventTitle;
+}
+
+function doCheckin() {
+  const raw = document.getElementById('checkin-input').value.trim().toUpperCase();
+  if (!raw) { showToast('Enter a booking ID', 'error'); return; }
+  const b = state.bookings.find(x=>x.id===raw);
+  const res = document.getElementById('checkin-result');
+  if (!b) {
+    res.innerHTML = `<div style="background:#FFF1F2;border:1px solid #FECDD3;border-radius:8px;padding:14px;color:#BE123C">❌ Booking <strong>${raw}</strong> not found.</div>`;
+    return;
+  }
+  if (b.status !== 'Confirmed') {
+    res.innerHTML = `<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:14px;color:#B45309">⚠️ Booking is <strong>${b.status}</strong> – cannot check in.</div>`;
+    return;
+  }
+  if (b.checkedIn) {
+    res.innerHTML = `<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:14px;color:#B45309">⚠️ <strong>${b.name}</strong> already checked in.</div>`;
+    return;
+  }
+  b.checkedIn = true;
+  if (!state.checkins.includes(b.id)) state.checkins.push(b.id);
+  document.getElementById('checkin-input').value = '';
+  res.innerHTML = `<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:14px;color:#15803D">✅ <strong>${b.name}</strong> checked in for <em>${b.eventTitle}</em>. (${b.qty} ticket${b.qty>1?'s':''})</div>`;
+  renderCheckinList();
+  showToast(`${b.name} checked in!`, 'success');
+}
+
+function renderCheckinList() {
+  const list = document.getElementById('checkin-list');
+  const checked = state.bookings.filter(b=>b.checkedIn);
+  if (!checked.length) { list.innerHTML = '<div style="font-size:13px;color:var(--text-3)">No check-ins yet</div>'; return; }
+  list.innerHTML = checked.reverse().map(b=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:8px;background:var(--surface);border-radius:8px">
+      <div style="width:32px;height:32px;border-radius:50%;background:var(--success);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;flex-shrink:0">${b.name[0]}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">${b.name}</div><div style="font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.eventTitle}</div></div>
+      <span class="badge badge-green">✓</span>
+    </div>`).join('');
+}
+
+function printQR() {
+  const id = document.getElementById('qr-booking-select').value;
+  const b = state.bookings.find(x=>x.id===id);
+  if (!b) return;
+  const w = window.open('','_blank');
+  const img = document.querySelector('#qr-canvas img')?.src || '';
+  w.document.write(`<html><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>🎫 ${b.eventTitle}</h2><img src="${img}" style="width:200px"><p><strong>${b.id}</strong></p><p>${b.name} &bull; ${b.qty} ticket${b.qty>1?'s':''}</p><script>window.print()<\/script></body></html>`);
+}
+
+/* ═══════════════════════════════════════════════
+   PAYMENTS
+═══════════════════════════════════════════════ */
+let currentStep = 1;
+
+function refreshPayPage() {
+  const sel = document.getElementById('pay-event');
+  sel.innerHTML = '<option value="">— Choose event —</option>';
+  state.events.filter(e=>e.seats-e.sold>0).forEach(e=>{
+    sel.innerHTML += `<option value="${e.id}">${e.title} – ₹${e.price.toLocaleString()}</option>`;
+  });
+  renderPayHistory();
+  resetPay();
+}
+
+function updatePaySummary() {
+  const evId = document.getElementById('pay-event').value;
+  const qty = parseInt(document.getElementById('pay-qty').value) || 1;
+  const ev = state.events.find(e=>e.id===evId);
+  const box = document.getElementById('order-summary');
+  if (!ev) { box.innerHTML = '<div style="color:var(--text-3);font-size:13px">Select an event to see summary</div>'; return; }
+  const subtotal = ev.price * qty;
+  const fee = Math.round(subtotal * 0.02);
+  const total = subtotal + fee;
+  box.innerHTML = `
+    <div style="font-weight:700;font-size:15px;margin-bottom:12px">${ev.title}</div>
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:8px">📅 ${new Date(ev.date).toLocaleDateString('en-IN')} &bull; ${ev.venue}</div>
+    <div style="border-top:1px solid var(--border);padding-top:12px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span>₹${ev.price} × ${qty}</span><span>₹${subtotal.toLocaleString()}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;color:var(--text-2)"><span>Platform fee (2%)</span><span>₹${fee}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:700;padding-top:8px;border-top:1px solid var(--border)"><span>Total</span><span style="color:var(--brand)">₹${total.toLocaleString()}</span></div>
+    </div>`;
+}
+
+function payNext(step) {
+  if (step===1) {
+    const evId = document.getElementById('pay-event').value;
+    if (!evId) { showToast('Please select an event', 'error'); return; }
+  }
+  if (step===2) {
+    const name = document.getElementById('pay-name').value.trim();
+    const email = document.getElementById('pay-email').value.trim();
+    if (!name || !email) { showToast('Fill name and email', 'error'); return; }
+  }
+  setPayStep(step+1);
+}
+
+function payBack(step) { setPayStep(step-1); }
+
+function setPayStep(n) {
+  currentStep = n;
+  for (let i=1;i<=4;i++) {
+    document.getElementById('pay-step-'+i).style.display = i===n?'block':'none';
+    const el = document.getElementById('step-'+i);
+    el.classList.toggle('active', i===n);
+    el.classList.toggle('done', i<n);
+  }
+}
+
+document.querySelectorAll('input[name="pay-method"]').forEach(r=>{
+  r.addEventListener('change', ()=>{
+    document.getElementById('card-fields').style.display = r.value==='card'?'block':'none';
+  });
+});
+
+function formatCard(el) {
+  let v = el.value.replace(/\D/g,'').substring(0,16);
+  el.value = v.match(/.{1,4}/g)?.join(' ') || v;
+}
+
+function payNow() {
+  const btn = document.getElementById('pay-btn');
+  btn.textContent = '⏳ Processing…'; btn.disabled = true;
+  setTimeout(() => {
+    const evId = document.getElementById('pay-event').value;
+    const qty = parseInt(document.getElementById('pay-qty').value) || 1;
+    const ev = state.events.find(e=>e.id===evId);
+    const name = document.getElementById('pay-name').value.trim();
+    const email = document.getElementById('pay-email').value.trim();
+    const phone = document.getElementById('pay-phone').value.trim();
+    const method = document.querySelector('input[name="pay-method"]:checked').value;
+    const fee = Math.round(ev.price * qty * 0.02);
+    const total = ev.price * qty + fee;
+    const bk = {
+      id: 'BK-' + String(state.nextBookingId++).padStart(3,'0'),
+      eventId: ev.id, eventTitle: ev.title, name, email, phone: phone||'—',
+      qty, amount: total, status:'Confirmed', method, checkedIn:false,
+      date: new Date().toLocaleDateString()
+    };
+    state.bookings.push(bk);
+    ev.sold = Math.min(ev.seats, ev.sold + qty);
+    document.getElementById('confirm-msg').textContent = `Booking ID: ${bk.id} • ${qty} ticket${qty>1?'s':''} for ${ev.title}`;
+    document.getElementById('confirm-ticket').innerHTML = `
+      <div class="ticket">
+        <div class="ticket-event">${ev.title}</div>
+        <div class="ticket-meta">
+          <span>📅 ${new Date(ev.date).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</span>
+          <span>📍 ${ev.venue}</span>
+          <span>👤 ${name}</span>
+        </div>
+        <div class="ticket-id-row">
+          <div class="ticket-id">${bk.id}</div>
+          <div style="font-size:13px;font-weight:700">₹${total.toLocaleString()}</div>
+        </div>
+      </div>`;
+    btn.textContent = '🔒 Pay Now'; btn.disabled = false;
+    setPayStep(4);
+    document.getElementById('booking-badge').textContent = state.bookings.filter(b=>b.status==='Confirmed').length;
+    renderPayHistory();
+    showToast('Payment successful! 🎉', 'success');
+  }, 1800);
+}
+
+function resetPay() {
+  document.getElementById('pay-event').value='';
+  document.getElementById('pay-qty').value=1;
+  document.getElementById('pay-name').value='';
+  document.getElementById('pay-email').value='';
+  document.getElementById('pay-phone').value='';
+  document.getElementById('pay-card').value='';
+  document.getElementById('pay-expiry').value='';
+  document.getElementById('pay-cvv').value='';
+  setPayStep(1);
+  updatePaySummary();
+}
+
+function renderPayHistory() {
+  const div = document.getElementById('payment-history');
+  const confirmed = state.bookings.filter(b=>b.status==='Confirmed');
+  if (!confirmed.length) { div.innerHTML='<div style="padding:16px;font-size:13px;color:var(--text-3)">No payments yet</div>'; return; }
+  div.innerHTML = [...confirmed].reverse().slice(0,8).map(b=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border)">
+      <div style="font-size:18px">💳</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</div>
+        <div style="font-size:11px;color:var(--text-3)">${b.eventTitle}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-size:13px;font-weight:700;color:var(--brand)">₹${b.amount.toLocaleString()}</div>
+        <div style="font-size:10px;color:var(--text-3)">${b.date}</div>
+      </div>
+    </div>`).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   ANALYTICS
+═══════════════════════════════════════════════ */
+let monthlyChart, eventRevChart;
+function refreshAnalytics() {
+  const confirmed = state.bookings.filter(b=>b.status==='Confirmed');
+  const totalRev = confirmed.reduce((s,b)=>s+b.amount,0);
+  const totalTickets = confirmed.reduce((s,b)=>s+b.qty,0);
+  const totalCap = state.events.reduce((s,e)=>s+e.seats,0);
+  const totalSold = state.events.reduce((s,e)=>s+e.sold,0);
+  const avgOcc = totalCap ? Math.round((totalSold/totalCap)*100) : 0;
+  const avgPrice = confirmed.length ? Math.round(totalRev/totalTickets) : 0;
+
+  document.getElementById('an-occ').textContent = avgOcc+'%';
+  document.getElementById('an-avg').textContent = '₹'+avgPrice.toLocaleString();
+
+  const catCount = {};
+  state.bookings.forEach(b=>{ const ev=state.events.find(e=>e.id===b.eventId); if(ev) catCount[ev.category]=(catCount[ev.category]||0)+b.qty; });
+  const topCat = Object.entries(catCount).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('an-cat').textContent = topCat ? topCat[0] : '—';
+
+  const evRev = {};
+  confirmed.forEach(b=>{ evRev[b.eventTitle]=(evRev[b.eventTitle]||0)+b.amount; });
+  const bestEv = Object.entries(evRev).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('an-best').textContent = bestEv ? bestEv[0].split(' ').slice(0,3).join(' ')+'…' : '—';
+
+  // Monthly bookings
+  const months = ['Jan','Feb','Mar','Apr','May','Jun'];
+  const mData = months.map(()=>Math.floor(Math.random()*50+10));
+  if (monthlyChart) monthlyChart.destroy();
+  monthlyChart = new Chart(document.getElementById('monthlyChart'), {
+    type:'line',
+    data:{ labels: months, datasets:[{ label:'Bookings', data:mData, borderColor:'#4F46E5', backgroundColor:'rgba(79,70,229,.1)', fill:true, tension:.4, pointBackgroundColor:'#4F46E5' }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} }
+  });
+
+  // Revenue by event
+  const evNames = state.events.slice(0,5).map(e=>e.title.split(' ').slice(0,2).join(' '));
+  const evRevData = state.events.slice(0,5).map(e=>{
+    return confirmed.filter(b=>b.eventId===e.id).reduce((s,b)=>s+b.amount,0);
+  });
+  if (eventRevChart) eventRevChart.destroy();
+  eventRevChart = new Chart(document.getElementById('eventRevenueChart'), {
+    type:'bar',
+    data:{ labels: evNames, datasets:[{ label:'Revenue (₹)', data: evRevData, backgroundColor:['#4F46E5','#06B6D4','#10B981','#F59E0B','#8B5CF6'], borderRadius:6 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{ticks:{callback:v=>'₹'+v.toLocaleString()}}} }
+  });
+
+  // Performance table
+  const tbody = document.getElementById('perf-table');
+  tbody.innerHTML = state.events.map(ev=>{
+    const rev = confirmed.filter(b=>b.eventId===ev.id).reduce((s,b)=>s+b.amount,0);
+    const occ = Math.round((ev.sold/ev.seats)*100);
+    const bar = `<div style="display:flex;align-items:center;gap:6px"><div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:${occ}%;background:${occ>85?'var(--danger)':occ>60?'var(--warning)':'var(--brand)'}"></div></div><span style="font-size:11px;font-weight:600;width:32px">${occ}%</span></div>`;
+    return `<tr>
+      <td><strong>${ev.title}</strong></td>
+      <td>${new Date(ev.date).toLocaleDateString('en-IN')}</td>
+      <td>${ev.sold}</td>
+      <td>${ev.seats}</td>
+      <td style="font-weight:600;color:var(--brand)">₹${rev.toLocaleString()}</td>
+      <td style="min-width:120px">${bar}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════════ */
+const USERS = [
+  { email: 'admin@eventflow.in',  password: 'admin123',  name: 'Admin User',    role: 'Event Manager',  initials: 'AD', color: '#4F46E5' },
+  { email: 'priya@eventflow.in',  password: 'priya123',  name: 'Priya Sharma',  role: 'Organiser',      initials: 'PR', color: '#10B981' },
+  { email: 'rohan@eventflow.in',  password: 'rohan123',  name: 'Rohan Joshi',   role: 'Viewer',         initials: 'RJ', color: '#F59E0B' },
+];
+
+let currentUser = null;
+
+function fillDemo(email, password) {
+  document.getElementById('login-email').value = email;
+  document.getElementById('login-password').value = password;
+  document.getElementById('login-error').style.display = 'none';
+  doLogin();
+}
+
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const password = document.getElementById('login-password').value;
+  const user = USERS.find(u => u.email === email && u.password === password);
+  if (!user) {
+    document.getElementById('login-error').style.display = 'block';
+    document.getElementById('login-password').value = '';
+    return;
+  }
+  currentUser = user;
+  document.getElementById('login-screen').classList.add('hidden');
+  // Update sidebar user display
+  document.getElementById('sidebar-avatar').textContent = user.initials;
+  document.getElementById('sidebar-avatar').style.background = user.color;
+  document.getElementById('sidebar-name').textContent = user.name;
+  document.getElementById('sidebar-role').textContent = user.role;
+  showToast(`Welcome back, ${user.name.split(' ')[0]}! 👋`, 'success');
+}
+
+function doLogout() {
+  currentUser = null;
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-error').style.display = 'none';
+  document.getElementById('login-screen').classList.remove('hidden');
+  navigate('dashboard');
+}
+
+/* ═══════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════ */
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast '+(type||''); t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+/* ═══════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════ */
+seedData();
+// Show login screen on load — navigate() is called after successful sign-in
+navigate('dashboard');
+</script>
+</body>
+</html>
